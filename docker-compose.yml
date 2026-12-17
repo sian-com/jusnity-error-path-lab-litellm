@@ -1,4 +1,4 @@
-name: jusnity-error-path-lab
+name: jusnity-error-path-lab-main
 
 services:
   db:
