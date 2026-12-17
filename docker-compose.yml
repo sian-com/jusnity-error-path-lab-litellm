@@ -1,0 +1,42 @@
+name: jusnity-error-path-lab
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lab_relay
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: lab_pg_root_demo_pass_change_me
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d lab_relay"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  upstream:
+    image: python:3.12-slim
+    user: "65534:65534"
+    command: ["python3", "-u", "/srv/server.py"]
+    volumes:
+      - ./upstream/server.py:/srv/server.py:ro
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/health', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: ./app
+    environment:
+      DATABASE_URL: postgresql://relay_app:relay_app_demo_pass@db:5432/lab_relay
+      DEMO_PROVIDER_ENDPOINT: http://upstream:9000/generate
+      DEMO_UPSTREAM_CREDENTIAL: upstream-demo-credential-not-real
+    depends_on:
+      db:
+        condition: service_healthy
+      upstream:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${LAB_PORT:-48060}:8000"
